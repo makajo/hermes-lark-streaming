@@ -373,10 +373,22 @@ def _build_footer_elements(
     is_error: bool = False,
     is_aborted: bool = False,
     fields: list[list[str]] | None = None,
-    show_label: bool = False,
+    show_label: bool | list[str] | tuple[str, ...] | set[str] = False,
 ) -> list[dict]:
+    """页脚元素（hr + 单行/多行 markdown）.
+
+    v2.0.37：``show_label`` 支持逐字段控制——``True`` 全部带标签、``False``
+    全部不带、字段名集合只给列出的字段带标签（如 ``["context", "cache"]``
+    → ``1m 34s · deepseek-flash · ¥22.92`` + ``上下文 … · 缓存 …``）。
+    """
     if fields is None:
         fields = [["status", "elapsed", "context", "model"]]
+
+    if isinstance(show_label, bool):
+        label_all, label_fields = show_label, None
+    else:
+        label_all = False
+        label_fields = {str(name).strip() for name in show_label if str(name).strip()}
 
     data = footer_data or {}
     en_lines: list[str] = []
@@ -385,7 +397,8 @@ def _build_footer_elements(
         en_parts: list[str] = []
         zh_parts: list[str] = []
         for field in row:
-            en, zh = _render_footer_field(field, data, is_error, is_aborted, show_label)
+            labelled = label_all if label_fields is None else field in label_fields
+            en, zh = _render_footer_field(field, data, is_error, is_aborted, labelled)
             if en:
                 en_parts.append(en)
                 if zh:
@@ -442,11 +455,14 @@ def _render_footer_field(
 
     if name == "balance":
         # v2.0.35：DeepSeek 官方账户余额（finalize._seal_footer 仅在走官方端点
-        # 时供值；缺失即跳过，绝不显示占位符）。
+        # 时供值；缺失即跳过，绝不显示占位符）。v2.0.37：标签随 show_label
+        # 走（默认页脚不带「余额」二字，只留金额）。
         v = str(data.get("balance") or "").strip()
         if not v:
             return None, None
-        return f"Balance {v}", f"余额 {v}"
+        if show_label:
+            return f"Balance {v}", f"余额 {v}"
+        return v, v
 
     if name == "tokens":
         input_t = data.get("input_tokens", 0) or 0

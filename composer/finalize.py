@@ -122,14 +122,22 @@ async def _seal_footer(
     state: Any,
     *,
     footer_fields: list[list[str]] | None,
-    show_label: bool,
+    show_label: bool | list[str],
     model_name: str,
+    usage: dict[str, int] | None = None,
 ) -> None:
     """插入 V1 风格页脚 + 删除 loading spinner（两步独立 batch_update）。"""
     from ..cardkit.elements import _LOADING_ELEMENT_ID, _build_footer_elements
 
     duration_sec = max(0.0, time.monotonic() - getattr(state, "created_at", time.monotonic()))
-    footer_data = {"duration": duration_sec, "model": model_name or ""}
+    footer_data: dict[str, Any] = {"duration": duration_sec, "model": model_name or ""}
+    # v2.0.36：回合用量（tokens/context/cache/api_calls）——composer.usage 只在
+    # 取到真实数据时供值；缺键/缺值的字段由渲染层静默跳过（不显示占位符）。
+    if isinstance(usage, dict):
+        for key, value in usage.items():
+            # duration/model 是页脚主字段，绝不被用量键覆盖
+            if key not in footer_data:
+                footer_data[key] = value
     # v2.0.19：footer reasoning 等级（display.show_reasoning: true 且
     # reasoning_effort 有效时供值；渲染层无值自动跳过该字段）。
     from ..config import Config
@@ -286,11 +294,12 @@ async def finalize_card(
     *,
     answer_element_id: str,
     footer_fields: list[list[str]] | None = None,
-    footer_show_label: bool = False,
+    footer_show_label: bool | list[str] = False,
     panel_title: str | tuple[str, str] = "",
     panel_expanded: bool = True,
     model_name: str | None = None,
     reopen: Callable[[int], Any] | None = None,
+    footer_usage: dict[str, int] | None = None,
 ) -> None:
     """把活跃卡片转为终态（四步，见模块 docstring）。
 
@@ -331,6 +340,7 @@ async def finalize_card(
             footer_fields=footer_fields,
             show_label=footer_show_label,
             model_name=model_name if model_name is not None else _resolve_model_name(),
+            usage=footer_usage,
         )
     except Exception:
         _logger.warning(

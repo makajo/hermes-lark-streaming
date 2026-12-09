@@ -4,7 +4,7 @@
 
 **飞书 CardKit v2.0 流式卡片平台插件 · hermes-agent**
 
-[![version](https://img.shields.io/badge/version-2.0.35-brightgreen)](#更新日志)
+[![version](https://img.shields.io/badge/version-2.0.38-brightgreen)](#更新日志)
 [![platform](https://img.shields.io/badge/platform-feishu--streaming-teal)](#快速开始)
 [![hermes](https://img.shields.io/badge/hermes--agent-%E2%89%A50.22-grey)](https://github.com/NousResearch/hermes-agent)
 [![python](https://img.shields.io/badge/python-3.14-informational)](#快速开始)
@@ -31,7 +31,7 @@ hermes 内置飞书平台的**增强版**：适配器完整继承内置 `FeishuA
 
 | 特性 | 说明 |
 |------|------|
-| 流式卡片（核心） | 回答以打字机效果写入 CardKit 卡片；两步优雅定稿，页脚呈现耗时/模型/上下文统计 |
+| 流式卡片（核心） | 回答以打字机效果写入 CardKit 卡片；两步优雅定稿，页脚呈现耗时/模型/余额/本回合 tokens/上下文占用/缓存命中率（v2.0.36，`footer.fields` 配置） |
 | 流式编辑回退 | 与内置飞书同款 edit-based 流：网关最终拼好的全量 `response`（含推理预影）才能进卡片收口，不再被原生快照吞掉 |
 | agent loop 状态面板 | 工具进度与思考实时渲染：动态标题、思考按轮分组、推理定稿搬进面板（`show_reasoning=true` 时网关预影收进 `💬` 行）、官方图标；纯 answer 回合无空面板 |
 | 回复引用 | 卡片以飞书原生 reply 形态引用触发提问（私聊/群聊）；cron/后台投递仍直发，reply 失败自动降级 |

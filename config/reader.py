@@ -191,10 +191,25 @@ class Config:
         return out
 
     @property
-    def footer_show_label(self) -> bool:
+    def footer_show_label(self) -> bool | list[str]:
+        """页脚标签显示策略（v2.0.37 起支持逐字段）.
+
+        ``True`` = 全部字段带标签；``False`` = 全部不带；字段名列表 =
+        只给列出的字段带标签（如 ``[context, cache]``，`elapsed/balance`
+        这类自解释字段只显示值）。畸形值回落 ``False``（不显示标签）。
+        """
         sec = self._plugin_sec()
         footer = sec.get("footer", {})
-        return _to_bool(footer.get("show_label", False))
+        if not isinstance(footer, dict):
+            return False
+        raw = footer.get("show_label", False)
+        if isinstance(raw, (list, tuple, set)):
+            return [
+                str(name).strip()
+                for name in raw
+                if isinstance(name, (str, int)) and str(name).strip()
+            ]
+        return _to_bool(raw)
 
     # v2.0.31：native_streaming 配置键随原生通道回退一并退役——
     # supports_native_streaming() 一律 False（edit-based 与内置飞书同款），
@@ -259,6 +274,9 @@ class Config:
         # 定案：官方 hook/帧契约均无 usage 数据），渲染层永远静默跳过，收录
         # 在默认表只误导显式配置用户；渲染层仍保留两字段分支（未来数据通道
         # 开放自动生效）。
+        # v2.0.36：tokens/context/cache/api_calls 已有进程内数据通道
+        # （composer.usage：显式配置即生效）；默认表刻意不变——页脚默认保持
+        # 精简，用量展示是 opt-in。
         base = ["status", "elapsed", "model"]
         if self.footer_reasoning_level:
             base.append("reasoning")

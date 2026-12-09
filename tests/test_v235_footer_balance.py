@@ -20,12 +20,21 @@ from hermes_lark_streaming.composer.finalize import (
 
 class TestBalanceRendering:
     def test_balance_rendered_with_label(self) -> None:
-        result = _build_footer_elements({"balance": "¥25.42"}, fields=[["balance"]])
+        # v2.0.37：标签需显式 show_label=True（默认只留金额）
+        result = _build_footer_elements(
+            {"balance": "¥25.42"}, fields=[["balance"]], show_label=True,
+        )
         assert len(result) >= 2
         content = result[1]["content"]
         zh = result[1]["i18n_content"]["zh_cn"]
         assert "Balance ¥25.42" in content
         assert "余额 ¥25.42" in zh
+
+    def test_balance_unlabelled_by_default(self) -> None:
+        """v2.0.37：默认不带「余额」二字，只显示金额."""
+        result = _build_footer_elements({"balance": "¥25.42"}, fields=[["balance"]])
+        assert result[1]["content"] == "¥25.42"
+        assert result[1]["i18n_content"]["zh_cn"] == "¥25.42"
 
     def test_balance_missing_skipped(self) -> None:
         assert _build_footer_elements({"balance": ""}, fields=[["balance"]]) == []

@@ -4,6 +4,7 @@
 - classify: 出站帧分类（metadata / progress 模板识别）
 - engine:   CardTurnState 状态机 + CardKit 驱动
 - finalize: 定稿/折叠/收尾
+- usage:    回合用量数据通道（页脚 tokens/context/cache 数据源）
 """
 
 from .classify import (

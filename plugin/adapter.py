@@ -25,6 +25,10 @@ _BUILTIN_CANDIDATES = (
     "plugins.platforms.feishu.adapter",
     "hermes.plugins.platforms.feishu.adapter",
     "hermes_plugins.platforms.feishu.adapter",
+    # v1.0.0：feishu 移出核心成为目录插件，由插件加载器以
+    # ``hermes_plugins.feishu`` 命名空间导入（网关进程内必存在，
+    # 依赖 plugin.yaml 的 requires_plugins: feishu 保证加载顺序）。
+    "hermes_plugins.feishu.adapter",
 )
 
 
@@ -195,6 +199,10 @@ class FeishuStreamingAdapter(_FeishuAdapter):  # type: ignore[misc,valid-type]
         # v2.0.31 页脚 model 会话化：chat_id → session_key（入站时记录），
         # 供 _resolve_session_model 查会话级 /model override。
         self._session_keys: dict[str, str] = {}
+        # v2.0.36 页脚用量数据通道：chat_id → 入站用量基线（composer.usage）。
+        # 入站时快照驻留 agent 的会话累计计数器，定稿时差分 = 本回合真实用量
+        # （input/output/cache_read/context/api_calls）。每 chat 只留最新一条。
+        self._turn_usage_baselines: dict[str, Any] = {}
 
         # v2.0.4（原服务器 v2.0.2 热补丁回流仓库）：平台身份对齐注册名。内置基类
         # 硬编码 Platform.FEISHU，使 source.platform(feishu) 与 adapter 注册键
@@ -221,6 +229,7 @@ class FeishuStreamingAdapter(_FeishuAdapter):  # type: ignore[misc,valid-type]
             build_final_card=self._card_factory.final,
             config=self._card_config,
             model_resolver=self._resolve_session_model,
+            usage_resolver=self._resolve_footer_usage,
         )
         # 不再注册 reasoning 隐藏流 / 工具耗时等增强钩子——
         # 本插件定位与内置飞书平台一致：仅做消息→卡片封装。
@@ -243,7 +252,14 @@ class FeishuStreamingAdapter(_FeishuAdapter):  # type: ignore[misc,valid-type]
             raise RuntimeError(
                 "feishu-streaming: cannot instantiate before register() — hermes builtin missing"
             )
-        missing = [name for name in ("send", "edit_message", "send_clarify") if not hasattr(super(), name)]
+        # 用 MRO 扫描代替零参 super()：compat_probe 会用 type() 动态重建本类以绑定真基类，
+        # 重建后实例的 type(self) 已不是闭包里的 FeishuStreamingAdapter，super() 会抛
+        # TypeError: obj must be an instance or subtype of type。MRO 扫描对两种情形等价且更稳。
+        base_chain = type(self).__mro__[1:]
+        missing = [
+            name for name in ("send", "edit_message", "send_clarify")
+            if not any(hasattr(base, name) for base in base_chain)
+        ]
         if missing:
             raise RuntimeError(
                 f"feishu-streaming: built-in FeishuAdapter surface drift — missing: {missing}. "
@@ -252,7 +268,11 @@ class FeishuStreamingAdapter(_FeishuAdapter):  # type: ignore[misc,valid-type]
         # clarify/审批/选择器走内置 _CARD_ACTION_ROUTES 同步路由
         # （_on_card_action_trigger），不再经 _handle_card_action_event 旁路；
         # 探测路由表本体存在即可，缺失则 clarify 等交互卡回调会失配。
-        routes = getattr(super(), "_CARD_ACTION_ROUTES", None)
+        routes = next(
+            (getattr(base, "_CARD_ACTION_ROUTES") for base in base_chain
+             if hasattr(base, "_CARD_ACTION_ROUTES")),
+            None,
+        )
         if routes is None:
             _logger.warning(
                 "feishu-streaming: built-in FeishuAdapter has no _CARD_ACTION_ROUTES "
@@ -314,6 +334,7 @@ class FeishuStreamingAdapter(_FeishuAdapter):  # type: ignore[misc,valid-type]
                     self._inbound_anchor.pop(k, None)
         # v2.0.31 页脚 model 会话化：记录本 chat 的 session_key（官方
         # build_session_key 单一事实源；失败不影响入站管线）。
+        sk = ""
         try:
             from gateway.session import build_session_key
 
@@ -326,6 +347,31 @@ class FeishuStreamingAdapter(_FeishuAdapter):  # type: ignore[misc,valid-type]
                         self._session_keys.pop(k, None)
         except Exception:  # noqa: BLE001 — 页脚装饰数据，尽力而为
             _logger.debug("feishu-streaming: session key capture skipped", exc_info=True)
+        # v2.0.36 页脚用量基线：此刻上一回合已结束、本回合尚未起跑，驻留 agent
+        # 的会话累计计数器是干净基线；定稿时差分 = 本回合真实用量。无 agent
+        # （本回合新建）→ absent 基线（新 agent 计数器从 0 起算）。
+        # 本回合仍在跑（busy_input_mode=steer 的中途插话）→ 不覆盖既有基线：
+        # 中途快照会把该回合已发生的用量"洗进"基线，定稿差分少算甚至归零。
+        try:
+            if chat_id:
+                from ..composer.usage import resident_agent, take_baseline
+
+                runner = getattr(self, "gateway_runner", None)
+                mid_turn = False
+                running = getattr(runner, "_running_agents", None)
+                if running is not None and sk:
+                    try:
+                        mid_turn = running.get(sk) is not None  # type: ignore[union-attr]
+                    except Exception:  # noqa: BLE001 — 判定失败按未在跑处理
+                        mid_turn = False
+                if not mid_turn:
+                    baseline = take_baseline(resident_agent(runner, sk) if sk else None)
+                    self._turn_usage_baselines[chat_id] = baseline
+                    if len(self._turn_usage_baselines) > _ANCHOR_CACHE_MAX:
+                        for k in list(self._turn_usage_baselines)[: len(self._turn_usage_baselines) // 2]:
+                            self._turn_usage_baselines.pop(k, None)
+        except Exception:  # noqa: BLE001 — 页脚装饰数据，尽力而为
+            _logger.debug("feishu-streaming: usage baseline capture skipped", exc_info=True)
         await super()._handle_message_with_guards(event)
 
     def _resolve_session_model(self, chat_id: str) -> str | None:
@@ -348,6 +394,33 @@ class FeishuStreamingAdapter(_FeishuAdapter):  # type: ignore[misc,valid-type]
         if isinstance(override, dict):
             return str(override.get("model") or "").strip() or None
         return None
+
+    def _resolve_footer_usage(self, chat_id: str) -> dict[str, int] | None:
+        """v2.0.36：页脚用量字段（tokens/context/cache/api_calls）.
+
+        数据源见 ``composer.usage``：入站基线差分（本回合真实用量）优先，
+        agent 被换/基线缺失回退最后一次 API 调用，全部取不到返回 None →
+        渲染层字段静默省略。只读网关进程内对象，异常一律不打断定稿。
+        """
+        sk = getattr(self, "_session_keys", {}).get(chat_id)
+        if not sk:
+            return None
+        baseline = getattr(self, "_turn_usage_baselines", {}).get(chat_id)
+        runner = getattr(self, "gateway_runner", None)
+        try:
+            from ..composer.usage import resident_agent, resolve_footer_usage, take_baseline
+
+            data = resolve_footer_usage(runner, sk, baseline)
+            if data:
+                # 定稿后把基线推进到当前计数器：下回合（含中途插话跳过入站
+                # 快照的情形）差分从回合末起算，不会把本回合用量重复计入。
+                agent = resident_agent(runner, sk)
+                if agent is not None:
+                    self._turn_usage_baselines[chat_id] = take_baseline(agent)
+        except Exception:  # noqa: BLE001 — 页脚装饰字段，失败即不显示
+            _logger.debug("feishu-streaming: footer usage lookup failed", exc_info=True)
+            return None
+        return data or None
 
     async def send(
         self, chat_id: str, content: str, reply_to: str | None = None, metadata: dict[str, Any] | None = None,

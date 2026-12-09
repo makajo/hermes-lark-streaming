@@ -173,6 +173,7 @@ class FrameComposer:
         config: Any | None = None,
         clarify_suspend_sec: float | None = None,
         model_resolver: Callable[[str], str | None] | None = None,
+        usage_resolver: Callable[[str], dict[str, int] | None] | None = None,
     ) -> None:
         self._get_client = get_client          # () -> FeishuClient | None
         self._build_card = build_card          # build_streaming_card_v2(**kwargs)
@@ -182,6 +183,10 @@ class FrameComposer:
         # adapter 注入——/model 会话切换在 config.yaml 单一事实源之外
         # （_resolve_gateway_model 只读 config），不注入则页脚退回 config 值。
         self._model_resolver = model_resolver
+        # v2.0.36：页脚用量字段（tokens/context/cache/api_calls）解析器。
+        # adapter 注入（chat_id → 本回合真实用量）；未注入/取数失败 → None
+        # → 渲染层字段自动省略（绝不显示占位符）。
+        self._usage_resolver = usage_resolver
         # v2.0.26：clarify 暂停窗口（秒）。显式参数 > Config.clarify_suspend_sec
         # > 0（关闭——测试/无 config 环境走 v2.0.25 现状语义，存量断言零影响）。
         # 生产 adapter 传插件 Config（默认 1.2s）→ 边界 finalize → send_clarify
@@ -1246,6 +1251,7 @@ class FrameComposer:
             panel_expanded=self._panel_expanded(),
             model_name=self._resolve_footer_model(st.chat_id),
             reopen=self._reopen_closure(st),
+            footer_usage=self._resolve_footer_usage(st.chat_id),
         )
         _logger.info(
             "composer: card finalized chat=%s card=%s answer_len=%d status_lines=%d",
@@ -1415,6 +1421,7 @@ class FrameComposer:
                 panel_expanded=self._panel_expanded(),
                 model_name=self._resolve_footer_model(st.chat_id),
                 reopen=self._reopen_closure(st),
+                footer_usage=self._resolve_footer_usage(st.chat_id),
             )
         except Exception:
             _logger.debug(
@@ -1610,11 +1617,15 @@ class FrameComposer:
         except Exception:  # noqa: BLE001
             return None
 
-    def _footer_show_label(self) -> bool:
+    def _footer_show_label(self) -> bool | list[str]:
+        """页脚标签策略：bool 或字段名列表（v2.0.37，原样透传不折叠成 bool）."""
         try:
-            return bool(self._config.footer_show_label)  # type: ignore[union-attr]
+            value = self._config.footer_show_label  # type: ignore[union-attr]
         except Exception:  # noqa: BLE001
             return False
+        if isinstance(value, list):
+            return value
+        return bool(value)
 
     def _resolve_footer_model(self, chat_id: str) -> str | None:
         """v2.0.31：页脚 model 字段取会话实际模型——/model 切换在 config 之外.
@@ -1628,6 +1639,21 @@ class FrameComposer:
                 return resolver(chat_id) or None
         except Exception:  # noqa: BLE001 — 页脚装饰字段，失败回退 config 值
             _logger.debug("composer: session model resolve failed chat=%s", chat_id, exc_info=True)
+        return None
+
+    def _resolve_footer_usage(self, chat_id: str) -> dict[str, int] | None:
+        """v2.0.36：页脚用量字段取本回合真实数据（tokens/context/cache/api_calls）.
+
+        注入的 usage_resolver（adapter 会话存根）优先；未注入/异常/无数据 →
+        None → 渲染层对应字段静默省略（页脚其余字段照常）。
+        """
+        try:
+            resolver = getattr(self, "_usage_resolver", None)
+            if resolver is not None:
+                data = resolver(chat_id)
+                return data or None
+        except Exception:  # noqa: BLE001 — 页脚装饰字段，失败即不显示
+            _logger.debug("composer: footer usage resolve failed chat=%s", chat_id, exc_info=True)
         return None
 
     def _panel_expanded(self) -> bool:

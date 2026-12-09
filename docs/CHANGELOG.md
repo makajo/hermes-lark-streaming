@@ -1,5 +1,32 @@
 # 更新日志
 
+## v2.0.38（2026-11-14）
+
+| 类型 | 变更 |
+|------|------|
+| 修复 | **用量回退分支少算一个数量级（生产实证）**：`18:53` 那轮网关在回合内重建了 agent（缓存淘汰），身份比对失败 → 回落「最后一次 API 调用」，13 次调用的回合页脚只报 `↑ 266.9K`（实际 1.4M+）。修复：身份不匹配即视为**本回合新建 agent**（计数器从 0 起算，累计值＝本回合用量），分支名 `replaced-agent`；仅在「完全无入站基线」时才回落最后一次调用（宁少算不多算） |
+| 修复 | **定稿后推进基线**：解析成功后把 `chat_id` 基线刷新为当前计数器——中途插话（`busy_input_mode=steer`）跳过入站快照、或连续快速两轮时，下一回合不会把本回合用量重复计入 |
+| 版本 | `plugin.yaml: version 2.0.38`；README 徽章同步；`test_v236_footer_usage` 对应用例改写（agent 被换 → 累计值 + api_calls；新增无基线 → last-call） |
+| 取数分支现状 | `fresh-agent`（回合内新建）/ `baseline-delta`（同一 agent 差分）/ `replaced-agent`（入站 agent 被换）/ `last-call`（无基线兜底），日志 `usage: footer usage resolved source=...` 可直接取证 |
+
+## v2.0.37（2026-11-14）
+
+| 类型 | 变更 |
+|------|------|
+| 新增 | **页脚逐字段标签（`footer.show_label` 支持字段名列表）**：用户需求「耗时/余额这类自解释字段不显示标签，上下文/缓存保留」。`show_label` 由 bool 扩展为 `bool | [字段名...]`：`true` 全部带标签、`false` 全部不带、`[context, cache]` 只给列出的字段带标签。渲染层 `_build_footer_elements` 逐字段判定，配置读取原样透传（`composer._footer_show_label` 不再折叠成 bool） |
+| 修复 | **`balance` 无视 `show_label` 硬编码「余额」**：v2.0.35 余额字段无论标签策略都输出 `余额 ¥25.42`。现随 `show_label` 走——无标签时只显示 `¥25.42`（`tests/test_v235_footer_balance.py` 对应用例同步拆成「带标签/默认无标签」两例） |
+| 版本 | `plugin.yaml: version 2.0.37`；README 徽章同步；测试 +10（`tests/test_v237_footer_labels.py`：列表逐字段/true/false 旧语义/余额无标签/空列表/配置畸形回落） |
+| 当前配置 | `fields: [[status,elapsed,model,balance],[tokens,context,cache]]` + `show_label: [context, cache]` → 首行 `已完成 · 1m 34s · deepseek-flash · ¥22.92`，次行 `↑ 2.9M ↓ 10.7K 💭 8.4K · 上下文 239.5K/1.0M (22%) · 缓存 2.9M/2.9M (99%)` |
+
+## v2.0.36（2026-11-14）
+
+| 类型 | 变更 |
+|------|------|
+| 新增 | **页脚回合用量字段（`tokens` / `context` / `cache` / `api_calls`）**：定稿页脚按配置渲染 `↑ 276.2K ↓ 112`（本回合输入/输出）、`上下文 138.2K/1.0M (13%)`、`缓存 140.3K/276.2K (50%)`（cache_read/prompt 命中率）。数据源 `composer/usage.py`：V2 平台帧不带 usage，改为从网关进程内对象只读取数——入站时快照 `runner._resident_agent_for(session_key)` 的会话累计计数器，定稿时差分即本回合真实用量；入站无 agent（本回合新建）按新 agent 从 0 起算；agent 被换（压缩/签名变化）回退 `agent._last_turn_usage`（最后一次 API 调用）；上下文取 `context_compressor.last_prompt_tokens` / `context_length`（与 TUI 状态栏、`/status` 同一事实源）。取不到 → 字段静默省略，绝不显示占位符或 0 |
+| 修复 | **「footer.fields 里 tokens/context/cache 配置了也不显示」**：v2.0.21 审计注释曾判定这三字段「V2 契约数据不可达」——渲染层分支一直在，缺的是数据通道。本次补通道后 README 截图同款两行页脚可复现（`composer.FrameComposer` 新增 `usage_resolver` 注入，`finalize` 新增 `footer_usage` 形参并入页脚数据，`duration`/`model` 主字段不被覆盖） |
+| 版本 | `plugin.yaml: version 2.0.36`；测试 +16（`tests/test_v236_footer_usage.py`：基线差分/absent 基线/agent 被换回退/无 agent/网关异常/上下文钳制/双行页脚渲染/`_seal_footer` 合并/resolver 三态） |
+| 已知 | `history_offset`、`cost`、`compression_exhausted` 仍无数据通道（回合结果字典不在平台适配器可达范围），配置了依旧自动省略 |
+
 ## v2.0.35（2026-11-14）
 
 | 类型 | 变更 |

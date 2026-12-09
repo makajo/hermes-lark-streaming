@@ -37,19 +37,25 @@ from types import SimpleNamespace
 
 PLUGIN_ROOT = Path(__file__).resolve().parent.parent
 
-# S4：插件运行时内生依赖的官方表面（生产代码逐一引用过的方法/属性）。
-# 依据：plugin/adapter.py + composer/* 的 super()/builtin_attr 引用清单；
+# S4：插件**从官方基类继承/消费**的表面（生产代码经 super() 或继承引用）。
 # 任何一项缺失都意味着该 hermes 版本下插件部分能力失灵。
 SURFACE_CHECKLIST = (
     "send",
     "edit_message",
     "send_clarify",
-    "send_stream_frame",
     "delete_message",
     "handle_message",
     "_handle_message_with_guards",
     "set_message_handler",
     "_CARD_ACTION_ROUTES",
+)
+
+# 插件自带实现、不来自官方基类：send_stream_frame 由本类 override；
+# send_card_to_chat / reply_card_by_id / cardkit_* 由插件 feishu/client.py 的
+# card client 提供（经 _get_card_client() 取用），只在测试的 fake client 上同名。
+# 这 6 项曾误列进 S4，导致任何版本都固定误报缺失；S5 回归测试才是它们的覆盖手段。
+PLUGIN_IMPLEMENTED_SURFACE = (
+    "send_stream_frame",
     "send_card_to_chat",
     "reply_card_by_id",
     "cardkit_create",
@@ -192,12 +198,20 @@ def main() -> int:
     base = adapter_cls.__bases__[0]
     missing = [name for name in SURFACE_CHECKLIST if not hasattr(base, name)]
     report["surface_missing"] = missing
+    # 插件自有面（本类 override + card client 方法）：只记录，不参与判定——
+    # cardkit_* 挂在 client 而非 adapter 上，按基类口径核对必然是假阴性。
+    report["plugin_implemented_surface"] = {
+        name: hasattr(adapter_cls, name) for name in PLUGIN_IMPLEMENTED_SURFACE
+    }
     if missing:
         _record("S4 官方表面清单", False, f"缺失 {len(missing)} 项: {', '.join(missing)}")
         report["verdict"] = "fail"
         _emit(report, args.json_path)
         return 1
-    _record("S4 官方表面清单", True, f"{len(SURFACE_CHECKLIST)} 项表面全部存在")
+    owned = ", ".join(f"{n}={'本类' if ok else 'client'}"
+                      for n, ok in report["plugin_implemented_surface"].items())
+    _record("S4 官方表面清单", True,
+            f"{len(SURFACE_CHECKLIST)} 项官方表面全部存在（插件自有面: {owned}）")
 
     # S5：插件回归测试（hermes 源码在 sys.path 的新版环境）
     _step("S5 插件回归测试")
