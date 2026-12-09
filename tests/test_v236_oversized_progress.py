@@ -172,7 +172,9 @@ class TestOversizedProgressUpgrade:
             return "native_leaked"
 
         base_cls = FeishuStreamingAdapter.__bases__[0]
-        monkeypatch.setattr(base_cls, "send", _fake_super_send)
+        # 测试沙箱内基类为 _MissingBuiltin（无真实 FeishuAdapter 可导入），
+        # raising=False 允许直接在其上挂 send 作为 super() 替身。
+        monkeypatch.setattr(base_cls, "send", _fake_super_send, raising=False)
 
         steps = [
             "📚 skills_list...",
