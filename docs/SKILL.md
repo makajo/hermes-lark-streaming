@@ -11,7 +11,7 @@ description: 在 Windows/Linux/macOS 上安装、配置、验证、更新、迁�
 
 | 项 | 值 |
 |---|---|
-| Gitee 仓库 | `https://gitee.com/Aowen-Nowor/hermes-lark-streaming.git` |
+| 本仓库 | `https://github.com/makajo/hermes-lark-streaming.git` |
 | 主分支 | `github_sync` |
 | 插件 ID | `feishu-streaming-platform` |
 | 注册平台名 | `feishu-streaming` |
@@ -19,7 +19,7 @@ description: 在 Windows/Linux/macOS 上安装、配置、验证、更新、迁�
 | V1 插件 ID / 常见目录 | `hermes-lark-streaming` |
 | 最低 Hermes | `>=0.23` |
 | Python 元数据 | `>=3.11,<3.15` |
-| Issue | https://gitee.com/Aowen-Nowor/hermes-lark-streaming/issues |
+| Issue | https://github.com/makajo/hermes-lark-streaming/issues |
 | Issue 模板 | [`ISSUE_TEMPLATE.md`](ISSUE_TEMPLATE.md) |
 
 架构是**独立 platform 插件 + 内置 `FeishuAdapter` 继承 + 出站 CardKit 封装**：零 monkey-patch、零注册钩子。`register()` 只做依赖检查和注册，不自动写入或迁移配置。standalone 发送也经过本适配器。
@@ -136,7 +136,7 @@ FEISHU_CONNECTION_MODE=websocket
 ### 3.3 官方安装
 
 ```bash
-hermes plugins install https://gitee.com/Aowen-Nowor/hermes-lark-streaming.git --yes-deps --enable
+hermes plugins install https://github.com/makajo/hermes-lark-streaming.git --yes-deps --enable
 ```
 
 该 URL 是唯一本文使用的安装源；主分支是 `github_sync`。不要改成占位 `REPO_URL`，不要用旧 `master` 或开发分支。
@@ -253,7 +253,7 @@ cleanup 只清 V1 注入的插件配置，不应删除飞书凭证。失败就�
 
 ```bash
 hermes plugins uninstall hermes-lark-streaming
-hermes plugins install https://gitee.com/Aowen-Nowor/hermes-lark-streaming.git --yes-deps --enable
+hermes plugins install https://github.com/makajo/hermes-lark-streaming.git --yes-deps --enable
 ```
 
 ### 5.4 配置与验证
@@ -290,7 +290,7 @@ hermes gateway status
 先备份并切回内置平台，确认原生可用。使用完整 40 位 commit SHA：
 
 ```bash
-hermes plugins install https://gitee.com/Aowen-Nowor/hermes-lark-streaming.git --force --ref <完整的40位commitSHA> --yes-deps --enable
+hermes plugins install https://github.com/makajo/hermes-lark-streaming.git --force --ref <完整的40位commitSHA> --yes-deps --enable
 ```
 
 恢复与该版本匹配的非机密配置，重启验证。pinned 安装不会被普通 update 自动移动；换版本要显式选新 SHA。
@@ -327,7 +327,7 @@ hermes config unset feishu_streaming
 | 双回复 | 核对 `platforms.feishu.enabled=false`。两个平台共享凭证，env-enable 不会替你完成二选一 |
 | 依赖缺失或 API 不存在 | `hermes plugins doctor feishu-streaming-platform --ci`，保留原始错误。需要修复时经用户确认走同源官方安装器；不要手工逐个 venv 装包 |
 | `install out of sync` | 保存完整输出，先用官方 doctor/install 诊断。不得删锁、强杀进程或改写托管环境 |
-| 本地修改后需同源修复 | 先备份并说明 tracked/untracked 风险，获确认后才可 `hermes plugins install <同一Gitee URL> --force --yes-deps --enable` |
+| 本地修改后需同源修复 | 先备份并说明 tracked/untracked 风险，获确认后才可 `hermes plugins install <同一仓库 URL> --force --yes-deps --enable` |
 | 配置不生效 | 核对 `config path/env-path` 是否当前 profile，是否同时存在顶层与 gateway 配置；外部重启。`/aowen config reload` 只重读插件配置 |
 | 无流式打字 | `streaming.enabled=true`，并检查 per-platform streaming 未关闭 |
 | 工具/思考缺失 | `display.tool_progress` 不可为 off；实时思考需 `thinking_progress=true`。插件不伪造上游不存在的完成态 |
@@ -375,7 +375,7 @@ python -m pytest tests/e2e -q
 
 ## 10. Issue 交付
 
-入口：https://gitee.com/Aowen-Nowor/hermes-lark-streaming/issues
+入口：https://github.com/makajo/hermes-lark-streaming/issues
 
 必须按 [`ISSUE_TEMPLATE.md`](ISSUE_TEMPLATE.md) 提供：环境、Hermes/插件/Python/SDK 版本与 commit、最小复现、期望/实际、带时区时序、脱敏日志、触发和卡片 `om_`、`log_id`。一个 Issue 一个根因。
 

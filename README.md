@@ -1,21 +1,12 @@
-# 仓库终态公告（2026-11-20）
+# 本仓库说明
 
-**本项目已完成历史使命，即日起停止一切功能更新与常规修复。**
+这是基于上游 [`Aowen-Nowor/hermes-lark-streaming`](https://github.com/Aowen-Nowor/hermes-lark-streaming)
+v2.0.39 的个人维护分支。上游已停止功能更新（公告与后继项目见上游仓库），本分支保留
+v2.0.39 代码供自己与朋友继续使用。
 
-**后继项目**：[lark-streaming-platform](https://github.com/Aowen-Nowor/lark-streaming-platform)
-—— 从头重设计的**独立**飞书 / Lark 流式卡片平台：任何 agent 通过统一事件
-协议（LSEP/1）接入，hermes 只是第一个接入方而非地基。本项目生产验证的
-全部知识（CardKit 怪癖表、竞态事故档案、性能守恒、行为验收基线）已冻结
-迁移至新项目 `docs/design/04-knowledge-freeze.md`。
-
-**仓库状态**：
-
-- 已设为只读（归档）：不再接受 issue 与 PR
-- **2027-01-01 起本仓库将转为私有，不再公开**
-- 文档与代码仍可继续浏览、克隆与参考
-- 正在使用本插件的用户：2027-01-01 前请自行 fork 存档，或迁移至后继项目
-
-感谢所有关注与使用。
+**让 AI 帮你安装（推荐给新手）**：把 [AI_INSTALL.md](AI_INSTALL.md) 的链接交给你的 AI 助手，
+或让它读取仓库里的这个文件。该文件专为 AI 设计：AI 会自动完成检查、安装、配置与验证，
+只在必须由人操作的地方（飞书开放平台配置、扫码、发布、发测试消息）提示你。
 
 ---
 
@@ -86,6 +77,8 @@ hermes config env-path   # 当前 profile 的 .env
 
 ## 快速开始
 
+> 新手或想交给 AI 安装：直接用 [AI_INSTALL.md](AI_INSTALL.md)；下面是人类手动配置速查。
+
 ### 1. 准备 `.env` 凭证（主流程）
 
 先运行 `hermes config env-path`，在该命令返回的文件中配置：
@@ -98,15 +91,17 @@ FEISHU_CONNECTION_MODE=websocket
 # FEISHU_HOME_CHANNEL=oc_replace_me
 ```
 
+飞书应用侧还需要：启用**机器人**能力；权限至少包含 `im:message`、`im:message:send_as_bot`、`im:resource`、`im:chat`、`im:chat:readonly`、`cardkit:card:write`；事件订阅 `im.message.receive_v1`（**使用长连接接收事件**）；回调配置 `card.action.trigger`（**使用长连接接收回调**）；最后在「版本管理与发布」创建版本并发布。完整的逐步点击路径见 [AI_INSTALL.md](AI_INSTALL.md) 第 3.3 节。
+
 **不要把 `app_secret` 写入 `config.yaml`，不要提交或粘贴真实 `.env`。** 插件通过 Hermes 的 profile-scoped secret 与官方 `EnvCred` / env-enable 契约读取凭证。交互式安装也会询问缺失的 `requires_env` 并写入 `.env`；`--yes-deps` 只回答 Python 依赖确认，不代表提供凭证。
 
 ### 2. 用官方安装器安装
 
 ```bash
-hermes plugins install https://gitee.com/Aowen-Nowor/hermes-lark-streaming.git --yes-deps --enable
+hermes plugins install https://github.com/makajo/hermes-lark-streaming.git --yes-deps --enable
 ```
 
-该命令从真实 Gitee 仓库安装，解析 `plugin.yaml` 声明的依赖并启用 `feishu-streaming-platform`。默认跟踪仓库主分支 `github_sync`；不要把旧的 `master` 或开发分支当作主分支。
+该命令从本仓库安装，解析 `plugin.yaml` 声明的依赖并启用 `feishu-streaming-platform`。默认跟踪仓库主分支 `github_sync`；不要把旧的 `master` 或开发分支当作主分支。
 
 ### 3. 选择流式平台并开启流式输出
 
@@ -243,7 +238,7 @@ V1 是 standalone 钩子形态并可能向配置注入内容；V2 是独立 plat
 4. **安装 V2**
 
    ```bash
-   hermes plugins install https://gitee.com/Aowen-Nowor/hermes-lark-streaming.git --yes-deps --enable
+   hermes plugins install https://github.com/makajo/hermes-lark-streaming.git --yes-deps --enable
    ```
 5. **重新配置**
    - 将应用凭证放在当前 profile 的 `.env`；不要把旧 YAML 中的 secret 原样保留为新配置依据。
@@ -279,7 +274,7 @@ hermes gateway status
 先备份并切到内置 `feishu`，确认原生可用后，使用**完整 40 位 commit SHA**进行官方固定版本重装：
 
 ```bash
-hermes plugins install https://gitee.com/Aowen-Nowor/hermes-lark-streaming.git --force --ref <完整的40位commitSHA> --yes-deps --enable
+hermes plugins install https://github.com/makajo/hermes-lark-streaming.git --force --ref <完整的40位commitSHA> --yes-deps --enable
 ```
 
 随后恢复与该版本匹配的非机密配置，重启并验证。固定版本不会被普通 `plugins update` 自动移动；要换版本需显式选择新 SHA。
@@ -363,7 +358,7 @@ python -m pytest tests/e2e -q
 |---|---|
 | `config validation failed` / `No adapter available` | 用 `hermes config env-path` 确认凭证落在**当前 profile**；检查两个必需变量、插件 enabled、平台 enabled，再重启。注册不会替你写配置 |
 | 卡片与原生文本双回复 | 检查 `platforms.feishu.enabled=false` 与 `feishu-streaming=true`。共享 `.env` 可触发两个平台 env-enable，显式关闭内置平台不可省略 |
-| 插件已启用但依赖/API 缺失 | 运行 `hermes plugins doctor feishu-streaming-platform --ci`；需要用同一 Gitee URL 的官方安装流程修复依赖，不要向每个 generation 手工 pip |
+| 插件已启用但依赖/API 缺失 | 运行 `hermes plugins doctor feishu-streaming-platform --ci`；需要用同一仓库 URL 的官方安装流程修复依赖，不要向每个 generation 手工 pip |
 | `install out of sync` 或桌面端环境异常 | 先保留报错全文并用官方插件 doctor/install 流程诊断；不要删除锁文件、杀进程或改写 Hermes 托管 venv |
 | 改了配置仍不生效 | 确认修改的是 `hermes config path/env-path` 返回的当前 profile 文件；在网关外部真正重启。`/aowen config reload` 只重读插件配置，不替代平台/凭证重启 |
 | 有卡片但没有打字机 | 检查 `streaming.enabled=true`，以及 `display.platforms.feishu-streaming.streaming` 未被设为 false |
@@ -377,7 +372,7 @@ python -m pytest tests/e2e -q
 
 ## Issue 与文档
 
-- [Gitee Issues](https://gitee.com/Aowen-Nowor/hermes-lark-streaming/issues)
+- [GitHub Issues](https://github.com/makajo/hermes-lark-streaming/issues)
 - [Issue 信息模板](docs/ISSUE_TEMPLATE.md)
 - [Agent 执行手册](docs/SKILL.md)
 - [配置与出站/API 契约](docs/API.md)

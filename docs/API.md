@@ -6,7 +6,7 @@
 
 | 项 | 契约 |
 |---|---|
-| 仓库 / 主分支 | `https://gitee.com/Aowen-Nowor/hermes-lark-streaming.git` / `github_sync` |
+| 仓库 / 主分支 | `https://github.com/makajo/hermes-lark-streaming.git` / `github_sync` |
 | 插件 ID | `feishu-streaming-platform` |
 | 平台名 | `feishu-streaming` |
 | 内置对应平台 | `feishu` |
@@ -235,4 +235,4 @@ FEISHU_E2E_REAL=0 python -m pytest tests -q
 python scripts/smoke_v2.py
 ```
 
-Issue 入口：https://gitee.com/Aowen-Nowor/hermes-lark-streaming/issues 。提交时按 [`ISSUE_TEMPLATE.md`](ISSUE_TEMPLATE.md) 提供环境、版本、复现、期望/实际、时序、脱敏日志、`om_` 与 `log_id`，不得贴密钥。
+Issue 入口：https://github.com/makajo/hermes-lark-streaming/issues 。提交时按 [`ISSUE_TEMPLATE.md`](ISSUE_TEMPLATE.md) 提供环境、版本、复现、期望/实际、时序、脱敏日志、`om_` 与 `log_id`，不得贴密钥。
