@@ -8,6 +8,10 @@ v2.0.39 代码供自己与朋友继续使用。
 或让它读取仓库里的这个文件。该文件专为 AI 设计：AI 会自动完成检查、安装、配置与验证，
 只在必须由人操作的地方（飞书开放平台配置、扫码、发布、发测试消息）提示你。
 
+可以直接把这句话发给 AI：
+
+> 请阅读 https://github.com/makajo/hermes-lark-streaming/blob/github_sync/AI_INSTALL.md ，按里面的步骤帮我安装这个飞书流式插件。需要我手动操作的请明确告诉我，其余的你来完成。
+
 ---
 
 <div align="center">
